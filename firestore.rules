@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function getUserData() {
+      let path = /databases/$(database)/documents/employees/$(request.auth.uid);
+      return exists(path) ? get(path).data : {"role": "none", "dni": "none"};
+    }
+
+    match /employees/{employeeId} {
+      allow read, write: if request.auth != null && (
+        request.auth.token.email == 'claudioplaza92@gmail.com' ||
+        getUserData().role.toLower() == 'admin' ||
+        getUserData().role.toLower() == 'secretario'
+      );
+    }
+
+    match /attendance/{recordId} {
+      allow read: if request.auth != null && (
+        resource.data.employeeDni == getUserData().dni || 
+        getUserData().role.toLower() == 'admin' ||
+        getUserData().role.toLower() == 'secretario' ||
+        request.auth.token.email == 'claudioplaza92@gmail.com'
+      );
+      
+      // Permitimos crear sin auth (Modo Kiosk), validaremos el DNI en el código
+      allow create: if true;
+      allow update, delete: if false;
+    }
+  }
+}
